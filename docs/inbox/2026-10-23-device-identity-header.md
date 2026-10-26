@@ -110,3 +110,17 @@ WebUI 的管理面接口，**不需要客户端实现**；提一下是因为它�
 第一次连上来时再识别。
 
 桥侧改动已本地提交（`2c5893b`），未发版未部署。
+
+---
+
+## 已实现（trae 回填，2026-10-25）
+
+- **实现提交**：`5b40d88`（2026-10-23）→ 随 **1.0.4 / versionCode 1000004** 发布（`fde9a3e`）。
+- **落点**：`core/DshClient.ts` `authHeaders()` 一处（REST 与 WS 握手共用），机型名经
+  `DshClientDeps.deviceTag()` 注入（core 不碰 `@ohos`），平台层用 `deviceInfo.marketName`
+  （空则 `productModel`，再空兜底 `'HarmonyOS'`），客户端清 CR/LF 防头注入、按桥口径截 60 字符；
+  取值规则抽成 `platform/Platform.ets` `deviceModelName()` 与配对默认设备名共用一处。
+- **验证**：单测断言 `X-Dsh-Device` 出现在鉴权请求上（950 用例全绿，2026-10-25 本机复跑）；
+  真机（`p5-devid`）连接成功、`devices.last_seen_at` 正常刷新。**端到端「自动识别」徽标
+  需桥重启加载 `2c5893b`（≥ 2.6.1 发版）后复验一次** —— 与投单验收第 1 条一致，桥侧发版后闭环。
+- 老桥兼容：忽略未知头，真机实测连接与会话列表均不受影响。

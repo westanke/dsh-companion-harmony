@@ -28,6 +28,7 @@
 | 端点切换（局域网 / 虚拟网 / 公网） | 无 | `SettingsScreen` | 🟡 | 待验第 14 条 |
 | 剪贴板读取 | ~~`READ_PASTEBOARD`~~ | — | 🔵 | 该权限为 `system_basic` 级，声明后**装不上**；已移除并降级为「读到空串则提示」 |
 | `PATCH` 请求 | `SDK` 枚举缺 PATCH | `DshClient` | 🟡 | 靠字符串转型绕过，待验第 1 条 |
+| **设备身份上报（`X-Dsh-Device: harmonyos/<型号>`）** | 桥 ≥ 2.6.1（认证路径解析） | `core/DshClient.ts`（`authHeaders()`，REST 与 WS 握手共用）+ `platform/Platform.ets`（`deviceModelName()`） | 🟡 | 2026-10-23 新增（接桥投单 `inbox/2026-10-23-device-identity-header.md`）。桥据此把设备表占位名换成「平台 · 型号」，用户不必手动改名。机型名经 `DshClientDeps.deviceTag()` 注入（core 不碰 `@ohos`），客户端清 CR/LF 防头注入、按桥口径截 60 字符；老桥忽略未知头零影响。**真机（`p5-devid`）已验**：连接成功、`devices.last_seen_at` 正常刷新；**端到端「自动识别」徽标待桥 2.6.1 发版部署后复验** |
 
 ## 2. 会话
 
@@ -53,7 +54,7 @@
 | 自动跟随滚动 | 无 | `ui/ChatDetail.ets` | 🟡 | 待验第 8 条 |
 | **滚动中冻结消息流** | 无（源：`ChatScrollFreeze.kt`） | `ui/ChatDetail.ets` | 🟡 | 2026-10-17 新增。停止滚动 80ms 后解冻；`setTimeout` 无取消 ⇒ 用代际号兜底（坑 30） |
 | **消息时间戳** | 消息体 `time` | `core/ChatTimeLabel.ts` | ✅ | 2026-10-17 新增并**真机确认**（气泡内显示 `12:50` / `12:51`）。`time = 0` 表示「没有时间」，不显示 |
-| **过程分组（工具 / 上下文 / 思考折叠）+ 组级耗时** | 消息体 | `core/ChatDisplayGroups.ts` + `ui/ProcessGroupRow.ets` | 🟡 | 2026-10-17 新增。只有 USER / ASSISTANT / FAILURE 打断分组；展开态必须住父组件（坑 29） |
+| **过程分组（工具 / 上下文 / 思考折叠）+ 组级耗时** | 消息体 | `core/ChatDisplayGroups.ts` + `ui/ProcessGroupRow.ets` | 🟡 | 2026-10-17 新增。只有 USER / ASSISTANT / FAILURE 打断分组；展开态必须住父组件（坑 29）。**2026-10-23 补 P0-C 对等说明**（源 `1bdb274`「空助手消息归组」）：本仓 `assistantItems()` 空正文不产生任何显示项，同轮工具连续累积成**一个**过程组，判据与源修复后等价（lead 2026-10-23 读码销项）；已补 3 条防回归用例钉死现状 |
 | **代码块语法高亮（零依赖）** | 无（源：`ChatCodeHighlight.kt`） | `core/CodeHighlight.ts` + `ui/MarkdownView.ets` | 🟡 | 2026-10-17 新增。契约：分段拼接后**逐字符等于原文** |
 | **表格边框 + 列间竖线** | 无（源：`ChatMarkdownTable.kt`） | `ui/MarkdownView.ets` | 🟡 | 2026-10-17 新增。原表格只有底色、没有边框，「不像一张表」 |
 | **失败行重试** | 无（源：`TurnFailureRow`） | `ui/ChatMessage.ets` | 🟡 | 2026-10-17 新增 |
@@ -66,7 +67,10 @@
 | **后台任务面板** | `GET/POST /chat/sessions/{id}/jobs…` | `core/JobViews.ts` + `core/HarnessViewModelJobs.ts` + `ui/JobsSheet.ets` | 🟡 | 2026-10-20 新增（源 `e609b04`，bridge ≥ 2.4.3）。会话 ⋯ 菜单入口，**按能力位 `job-list-v1` 守卫**（读不到能力位不显示 —— 老 bridge 上这条路由 404，显示了只会让人点进去看报错）。**补齐的是「长任务跑飞了只能干等」这个洞**：远程场景下能看清单、能终止、能按需读输出。三条判读口径都写进代码：`already-finished`（它已经结束了）≠ `requested`（已发送终止请求）、输出 `lossy` 亮明「不完整」、读失败不谎报「没有任务」。**v1 不实时推送**（REST 一帧 + 刷新按钮） |
 | **执行轨迹页** | 无（源：`ChatTrajectory`） | `core/Trajectory.ts` + `ui/TrajectoryScreen.ets` | 🟡 | 2026-10-17 新增，2026-10-20 按真机反馈对齐呈现口径。按 `turn` 分组、组内按 `seq` 排序，**未知轮次永远垫底**。**过滤实现细节帧**（`step/start`、`step/end`、`turn/start`、`tool/result`、`session-log-*`、`agent/inbox/*`）—— 真机 265 个事件里近一半是噪音，不过滤时第一屏全是它们。类型名走本地化资源（用户消息 / 助手消息 / 工具调用 / 交付物 / 轮次结束），仅 `OTHER` 显示**事件类型原名**（「其他事件」不提供线索，「它到底叫什么」才是排查要的）；点节点展开缩进过的原始 JSON，无载荷显示「（这条事件没有载荷）」；组级耗时取不到可信值（时钟倒退 / 跨度为 0）就不印 |
 | **事件断档检测 / 重连后 resync** | WebSocket `seq` + `chat.session.snapshot` | `core/ChatSeqMonitor.ts` + `HarnessViewModelConnection` | 🟡 | 2026-10-17 新增。**严格跳号才重拉整份历史**；重复与倒退算去重、**不算断档**（否则每次重连都白拉一遍）。基线 `cursor` 落后本地最大 seq 才刷新；序号序列**每会话独立** ⇒ `selectSession` 即清空 |
-| **交付物实时出现（不刷新整页）** | `chat.deliverables.presented` | `HarnessViewModelConnection` | 🟡 | 2026-10-17 新增 |
+| **交付物实时出现（不刷新整页）** | `chat.deliverables.presented` | `HarnessViewModelConnection` | 🟡 | 2026-10-17 新增；2026-10-23 起内联出卡，见下行 |
+| **会话内联交付物卡片** | `chat.deliverables.presented`（历史回放同源） | `core/ChatPresentationTypes.ts` + `core/ChatEventParsers.ts`（`displayItemsOf()` 两段式）+ `ui/ChatMessage.ets` | 🟡 | 2026-10-23 新增（P1-A，源 `4862c05`）。此前 present 的文件只有「本会话的文件」弹层，消息流里没有内联卡 —— 数据一直在历史里，是投影把整类丢到兜底 `return []`。新增 `ChatItemKind.DELIVERABLE` + `ChatDisplayItem.deliverable` 字段（给类型不让渲染器反向嗅探，**只读事件显式给出的 path/description，不做路径嗅探**）；按事件缓冲、每轮 `turn/end` 冲刷成卡片钉在轮次收尾，无 `turn/end` 补尾不丢，同轮同路径单卡取最后说明。8 用例。待上机：present 后原地出卡 + 点按开文件 |
+| **刷新历史保留「加载更早」+ 视口锚定** | 无（纯客户端合并） | `core/ChatHistoryMerge.ts`（`mergeRefreshedHistory()`）+ `core/HarnessViewModelSessions.ts` + `core/HarnessViewModelBase.ts`（`chatRefreshLoop`）+ `ui/ChatDetail.ets` | 🟡 | 2026-10-23 新增（P0-B，源 `83b808d` / `ebe33a6`）。病灶是两条**整包替换**通路（顶栏手动刷新 + 十余处实时事件触发的 `chatRefreshLoop`）只拉最近一页就把已加载的更早页抹掉，屏幕只剩空白；且「加载更早」前插后 ArkUI `List` 视口跳位。修法：合并改走按 `seq` 窗口的纯函数（**折叠组 id 随轮次变，必须按 seq 切不能按 id 判等**），两个替换点都接它；前插前记下第一条可见项的 seq，合并渲染后 `scrollToIndex` 回去（按 seq 锚定，不按 index）。4 用例。换会话仍干净回到第一页（该重置是合理行为，未改）。待上机：加载两页后来新帧两页都在 + 不跳位 |
+| **正文 Markdown 图片显示（本地图转附件）** | 无（纯客户端识别） | `core/ChatItemBuilders.ts`（`MARKDOWN_IMAGE_PATTERN` / `markdownImageTarget()` / `markdownImagePathsIn()` / `stripMarkdownImages()`）+ `ui/ChatMessage.ets` | 🟡 | 2026-10-23 新增（P0-A，源 `5c4e1f0` + `9446c28`，v2.2.52）。此前 `![alt](/path/img.png)` 整段被当普通文字渲染，图片位置一块留白。本地绝对路径图转 `ChatAttachment` 走既有附件通路（全屏查看/保存同路）、正文摘掉；**http(s) 图降级普通链接不做远程加载**（源同口径）；路径允许空格、剥可选 `"title"` 与 `<…>`；只贴图不写字的消息照样成条；上下文注入正文**一律不动**（里面全是路径示例）。15 用例。待上机：真机看图（单测绿 ≠ 图片真解码） |
 | **连接即重放（重连成功即补拉错过的一切）** | WebSocket 重连 | `HarnessViewModelConnection.handleConnection` | 🟡 | 2026-10-17 新增（收口）。`connected = true` 时补拉当前会话历史 + 会话列表 + 待审批 + 待答问题 + 命令清单。**为什么必须显式重取**：WS 是「订阅之后才收得到」，断线窗口里的事件谁都管不着，而「卡片没弹」与「本来就没有待审批」在屏幕上长得一模一样；`resumeEvents`（熄屏恢复）复用同一条链 |
 
 ## 3. 文件
@@ -88,9 +92,9 @@
 
 | 能力 | 插件 API / 依赖 | 本工程 | 状态 | 说明 |
 |---|---|---|---|---|
-| 插件清单与档案 | `GET /plugins` | `ui/PluginsScreen.ets` | ✅ | |
+| 插件清单与档案 | `GET /plugins` | `ui/PluginsScreen.ets` | ✅ | 2026-10-23 起带搜索过滤（P2-A，源 `580479b`）：按名称/描述过滤、大小写不敏感、无匹配给一句人话。**真机已验**（搜索 14 → 1 + 无结果文案） |
 | 插件启停 | `POST /plugins` | `ui/PluginsScreen.ets` | 🟡 | 待验第 15 条 |
-| 供应商管理 | `GET/POST /providers` | `ui/ModelsScreen.ets` + `ModelSheet.ets` | 🟡 | 凭据**只读存在性与来源，不读正文** |
+| 供应商管理 | `GET/POST /providers` | `ui/ModelsScreen.ets`（`ProviderEditor`） | ✅ | 凭据**只读存在性与来源，不读正文**。2026-10-23 重做（P2-A，源 `580479b` + `f0dd749`）：「重置模型列表」（`PATCH {"models": null}`，bridge 2.5.2 无 `reset-models` 路由，服务端翻成 `unset models` 回落继承）、「删除此供应商」（`DELETE settings/providers/{id}`，仅 removable 自定义供应商显示）、「发现模型」候选面板；**按真实能力位守卫** —— `provider-settings-v1`（重置/删除）与 `model-catalog-v1`（发现），缺失即隐藏入口（老 bridge 会 404）。**真机已验**（发现请求到达 bridge 并回显服务端错误、重置入口在位、删除走通且服务端审计 `settings.provider.remove` 闭合）。⚠️ 上一稿误用不存在的 `settings-metadata-v1` 导致按钮全被误判隐藏，已修正（见 STATUS 2026-10-23 修正记录） |
 | 模型清单 | `GET /models` | `core/Models.ts` | 🟡 | 坑 14 修复：`@Prop` 选中态，待验第 21 条 |
 | 发送方式 / 语言切换 | 无 | `ui/SettingsScreen.ets` | ✅ | 中文为主，英文接口已预留 |
 | `showContext` / `genUiDebug` | 无 | 设置页 | ✅ | 分别被详情页与 `ChatMessageView` 真实读取 |
@@ -99,6 +103,8 @@
 | **主题三档（跟随系统 / 浅色 / 深色）** | 无（源：`data/InterfaceStyle`） | `core/ThemeMode.ts` + `ui/SettingsScreen.ets` + `platform/Platform.ets` | ✅ | 2026-10-17 新增（收口）并**真机确认**（点「深色」即时整页转深、重启仍 `dark`）。**存的是线上取值而不是枚举序数**（升级安全：源工程曾按 ordinal 存，升级后深浅色互换才改成存名字）；认不出的取值一律回落「跟随系统」；取值在 `ThemeMode` / 偏好 / 平台**三处都归一化** —— 原样传给 `setColorMode` 会在**点击回调**里抛参数错误（表现为「点一下就闪退」） |
 | **多配色主题四套（PAPER / WARM / MIST / INK）** | 无（源：`ui/theme/ThemePalettes.kt`） | `core/ThemePalettes.ts` + `entryability/EntryAbility.ets` + `ui/SettingsScreen.ets` | 🟡 | 2026-10-23 新增（横向互鉴 H1）。四套命名配色 × 明暗两份，与明暗模式正交；默认 PAPER 浅色导航栏与旧配色像素级一致（零漂移）；未知 id 回落 PAPER。设置页「外观」区四档选择，偏好持久化 `theme_palette`。**WCAG 2.1 对比度**：`contrastRatio` 纯函数 + 四套 × 明暗导航栏色对断言 ≥ 4.5:1，随 `npm test` 跑。当前色板只覆盖导航栏，其余系统色由鸿蒙深浅模式自动控制。待上机确认切换即时生效 + 重启保持 |
 | `useWebChat` | 无 | 设置页 | 🔵 | **保留开关 + 页面显式说明**：本工程聊天页是 ArkUI 原生，无内置网页版，拨它看不出变化。刻意不隐藏 |
+| **服务端设置 schema 驱动渲染** | `GET /settings/namespaces` + `PATCH /settings/namespaces/{ns}`（能力位 `settings-namespaces-v1`，bridge 未发） | `core/SettingsSchema.ts`（`parse` / `buildSettingsOps` / `settingsSchemaIsDirty` / `isSilentSettingsNamespaceError`）+ `core/HarnessViewModelCatalog.ts` + `ui/SettingsGroups.ets`（`SettingsSchemaGroup`）+ `ui/SettingsScreen.ets` | 🟡 | 2026-10-23 新增（P2-B，源 `691b5d5`，依赖 bridge v2.6.0）。按 schema 动态渲染五种控件（boolean→开关、enum→选择、number/string→输入、json→只读），**密钥位只读且永不进 PATCH ops**；三层降级：404/403 静默不画入口、503 照报、schema 解析失败返回 null 不画 —— 老 bridge 视觉零变化。**真机已验降级路径**（bridge 2.5.2 无该能力位，该区静默不显示，符合设计）；schema 渲染本体待 bridge 发版后上机 |
+| **应用内检查更新（平台受限版）** | 无（直连 Gitee/GitHub Release） | `core/AppUpdate.ts`（`channelForLanguage()` / `compareVersions()` / `isUpdateAvailable()`）+ `ui/SettingsScreen.ets`（「关于」区入口） | 🟡 | 2026-10-23 新增（P3，源 `2aa6f37` 未发版）。**鸿蒙平台层面不能自安装**（平台限制，见仓库外层版本更新路径研究），故对源七态裁剪：同版显示「已是最新」、有新版展示版本与说明并**跳浏览器 Release 页**（或引导 AGC），不下载 APK 不拉安装器不加权限。渠道按界面语言分流：zh*→Gitee、其他→GitHub（与安卓/桌面同口径）；断网/限流诚实文案不谎报。待上机：同版「已是最新」+ 有新版跳转 |
 
 ## 5. 平台与安全
 
@@ -116,28 +122,31 @@
 
 ---
 
-## 统计（2026-10-21 第四次重数）
+## 统计（2026-10-25 第五次重数）
 
 | 状态 | 项数 |
 |---|---|
-| ✅ 已实现（其中 **4 行标注「未上机」**） | 34 |
-| 🟡 已实现待真机验证 | 34 |
+| ✅ 已实现（其中 **4 行标注「未上机」**） | 36 |
+| 🟡 已实现待真机验证 | 41 |
 | 🔵 有意的差异 | 3 |
 | ⛔ 不做 | 0 |
 
-> 合计 **71 行**（2026-10-21 新增「连接页三态」「未保存改动确认」2 行，✅ 由 32 → 34；
-> 两行都**标了「未上机」**，无设备时不改写成「真机通过」）。
+> 合计 **80 行**。
+>
+> **2026-10-25 重数（本次同步 inbox 通知 01 的文档门禁）**：上一版统计停在 10-21 的 71 行，
+> 但表在 1.0.4（`fde9a3e`）时已悄悄长到 74 行（10-23 加「多配色主题四套」「新建会话即选权限档位」
+> 2 行未重数，更早还有 1 行差额）——又一次验证了「加行请顺手重数，别让统计与表格分家」。
+> 本轮新增 **6 行**（对应 inbox 通知 01 各开发项的落账）：设备身份上报、会话内联交付物卡片、
+> 刷新历史保留「加载更早」+ 视口锚定、正文 Markdown 图片显示、服务端设置 schema 驱动渲染、
+> 应用内检查更新；并改写 3 行（过程分组补 P0-C 对等说明、插件清单与供应商管理记 P2-A 真机验证）。
+> 逐行重数得 **36 / 41 / 3 / 0**（总行数 80）。
 >
 > **🟡 不等于"差"**，而是"等设备"。无设备时**不许**把 🟡 说成 ✅。
 > 逐条复测方法见 `PORT-MAP.md` §7「待真机验证」（25 条）。
 >
-> **2026-10-20 重数**：本表上一版（2026-10-17）是「28 / 33 / 3」，那一轮**漏数了此后新增的行** ——
-> 「工具调用专用块」「正文已知文件名链接化」「访问权限档位 Pill」三行都是那次统计之后才进表的。
-> 本轮**逐行重数**得 **31 / 33 / 3**（总行数 67）。加行请顺手重数，别让统计与表格分家。
->
-> **2 行标的是 `✅（未上机）`**：工具调用专用块、回答被截断提示 —— 它们**只是代码落盘 +
-> `BUILD SUCCESSFUL` + 单测通过**，**未在设备上确认**。按图例口径本应记 🟡；此处沿用
-> 2026-10-20 给工具块定下的写法，把「已实现」与「已上机」两个维度**分开标注**，
+> **4 行标的是 `✅（未上机）`**：工具调用专用块、回答被截断提示、连接页三态、未保存改动确认 ——
+> 它们**只是代码落盘 + `BUILD SUCCESSFUL` + 单测通过**，**未在设备上确认**。按图例口径本应记
+> 🟡；此处沿用 2026-10-20 给工具块定下的写法，把「已实现」与「已上机」两个维度**分开标注**，
 > 计数时算进 ✅，**读表请以行内标注为准**。
 >
 > **2026-10-20 上机后重标**：**正文已知文件名链接化**与**访问权限档位 Pill** 两行已由「未上机」

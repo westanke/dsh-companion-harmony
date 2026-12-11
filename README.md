@@ -1,5 +1,18 @@
 # DSH 伴侣（HarmonyOS 版）
 
+> **⚠️ 停止维护公告（2026-12-11）**
+>
+> 本仓库已停止维护：不再更新功能、修复缺陷，也不再发版。代码与历史 Issue 保留，仅供查阅。
+>
+> 需要继续使用的，请改用 **[dsh-Chat](https://gitee.com/westanke/dsh-Chat)** —— 其中的鸿蒙版
+> 与本项目同属手机客户端，已在同一套 Flutter 代码里覆盖 Android / iOS / 鸿蒙。
+>
+> - 下载（主站）：<https://gitee.com/westanke/dsh-Chat/releases>
+> - GitHub：<https://github.com/westanke/dsh-Chat/releases> ·
+>   AtomGit：<https://atomgit.com/westanke163/dsh-Chat/releases>
+>
+> <img src="assets/notice/dsh-chat-download-qr.png" alt="扫码下载 dsh-Chat" width="200">
+
 把运行在电脑上的 [DeepSeek Harness](https://github.com/hakunm/deepseek-harness)
 带到手机上：连接自建服务端，随时随地查看会话进度、继续对话、处理审批。
 

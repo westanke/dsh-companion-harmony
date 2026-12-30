@@ -117,7 +117,6 @@ import { liveThinkingText } from '../core/ChatThinkBar';
 import { composerOverlayActive } from '../core/ComposerSuggestions';
 import { galleryFileName } from '../core/ImageSave';
 import { SaveOutcome, saveBytes } from '../platform/Pickers';
-import { decodeImageSync } from '../platform/ImageCodec';
 import { openExternalUrl } from '../platform/ExternalOpen';
 import { harnessState, harnessVm } from './AppRuntime';
 import { ChatDisplayEntryRow } from './ProcessGroupRow';
@@ -264,7 +263,7 @@ export struct ChatDetail {
    * （与过程组展开态同一个坑，PORT-MAP 坑 29）。
    */
   @State viewerBytes: Uint8Array | null = null;
-  /** 已解码的位图；只在 `openImageViewer` 里写一次（解码失败就不打开）。 */
+  /** 与缩略图共享位图，关闭查看器时只清空引用。 */
   @State viewerPixelMap: PixelMap | null = null;
   /** 保存时的默认文件名（`ChatAttachment.name` 原样带进来）。 */
   @State viewerName: string = '';
@@ -692,17 +691,10 @@ export struct ChatDetail {
 
   // ————————————————— 图片全屏查看 —————————————————
 
-  /**
-   * 打开全屏查看。**解码失败就不打开**：缩略图能画出来说明这张图曾经解得开，
-   * 这里是二次保险；真解不开时打开只会得到一整屏黑，比「点了没反应」更难解释。
-   */
-  private openImageViewer(bytes: Uint8Array, name: string): void {
-    const decoded: PixelMap | null = decodeImageSync(bytes);
-    if (decoded === null) {
-      return;
-    }
+  /** 全屏与缩略图使用相同的解码尺寸，原始字节留给保存操作。 */
+  private openImageViewer(bytes: Uint8Array, name: string, pixelMap: PixelMap): void {
     this.viewerBytes = bytes;
-    this.viewerPixelMap = decoded;
+    this.viewerPixelMap = pixelMap;
     this.viewerName = name;
   }
 
@@ -986,8 +978,8 @@ export struct ChatDetail {
               onFork: (atSeq: number): void => {
                 this.confirmFork(atSeq);
               },
-              onOpenImage: (bytes: Uint8Array, name: string): void => {
-                this.openImageViewer(bytes, name);
+              onOpenImage: (bytes: Uint8Array, name: string, pixelMap: PixelMap): void => {
+                this.openImageViewer(bytes, name, pixelMap);
               },
               onLink: (url: string): void => {
                 this.openChatLink(url);

@@ -241,3 +241,16 @@ test('会话展示单一出口：displayItemsOf 只许在 core/ 里有一份', (
     `ui/ 不得直接调用展示出口 displayItemsOf（会绕过 core 的过滤口径）：\n${uiImports.join('\n')}`,
   );
 });
+
+test('会话图片全屏查看复用缩略图位图，避免点击时再次解码', () => {
+  const detail: string = readFileSync(join(ETS_ROOT, 'ui/ChatDetail.ets'), 'utf8');
+  assert.match(detail, /this\.viewerPixelMap\s*=\s*pixelMap\s*;/);
+  assert.doesNotMatch(detail, /decodeImageSync\s*\(/);
+});
+
+test('保存面板返回后异步打开、写入并在 finally 中关闭文件', () => {
+  const pickers: string = readFileSync(join(ETS_ROOT, 'platform/Pickers.ets'), 'utf8');
+  const save: string = pickers.slice(pickers.indexOf('export async function saveBytes('));
+  assert.match(save, /await fs\.open\([\s\S]*await fs\.write\([\s\S]*finally\s*\{[\s\S]*await fs\.close\(/);
+  assert.doesNotMatch(save, /fs\.(open|write|close)Sync\(/);
+});

@@ -138,7 +138,7 @@ export struct AttachmentImage {
    * **只有解码成功（有 `pixelMap`）才会调**：把字节交给一个连本组件都画不出来的查看器，
    * 用户只会看到一整屏黑，比「点不动」更迷糊。
    */
-  onOpen: (bytes: Uint8Array, name: string) => void = (): void => {};
+  onOpen: (bytes: Uint8Array, name: string, pixelMap: PixelMap) => void = (): void => {};
 
   @State pixelMap: PixelMap | null = null;
 
@@ -163,8 +163,9 @@ export struct AttachmentImage {
           .borderRadius(8)
           .onClick((): void => {
             const raw: Uint8Array | null = this.bytes;
-            if (raw !== null) {
-              this.onOpen(raw, this.name);
+            const decoded: PixelMap | null = this.pixelMap;
+            if (raw !== null && decoded !== null) {
+              this.onOpen(raw, this.name, decoded);
             }
           })
       } else if (this.bytes !== null) {
@@ -203,7 +204,7 @@ export struct MessageAttachments {
   failures: Map<string, string> = new Map();
   onLoadImage: (id: string) => void = (): void => {};
   /** 点开一张图 → 全屏查看（字节直接带上，避免查看器再走一次 vm 取图）。 */
-  onOpenImage: (bytes: Uint8Array, name: string) => void = (): void => {};
+  onOpenImage: (bytes: Uint8Array, name: string, pixelMap: PixelMap) => void = (): void => {};
 
   private bytesOf(id: string): Uint8Array | null {
     const found: Uint8Array | undefined = this.images.get(id);

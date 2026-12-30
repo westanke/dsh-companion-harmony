@@ -349,7 +349,7 @@ export struct ChatMessageView {
   onLoadImage: (id: string) => void = (): void => {};
   onAnswer: (text: string) => void = (): void => {};
   /** 点消息里的图片 → 全屏查看（查看器与落点在 `ChatDetail`）。 */
-  onOpenImage: (bytes: Uint8Array, name: string) => void = (): void => {};
+  onOpenImage: (bytes: Uint8Array, name: string, pixelMap: PixelMap) => void = (): void => {};
   /**
    * 「重试上一轮」：由 `ChatDetail` 转给 vm 的 `retryLastUserMessage()`。
    *

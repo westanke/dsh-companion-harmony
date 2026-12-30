@@ -49,7 +49,7 @@ export struct ChatDisplayEntryRow {
   /** 「从这条分叉」：透传给 `ChatMessageView`；确认对话框由 `ChatDetail` 持有。 */
   onFork: (atSeq: number) => void = (): void => {};
   /** 点消息里的图片 → 全屏查看；查看器由 `ChatDetail` 持有。 */
-  onOpenImage: (bytes: Uint8Array, name: string) => void = (): void => {};
+  onOpenImage: (bytes: Uint8Array, name: string, pixelMap: PixelMap) => void = (): void => {};
   /** 点正文里的链接（会话文件名 / 网址）：透传给 `ChatMessageView`。 */
   onLink: (url: string) => void = (): void => {};
 

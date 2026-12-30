@@ -247,7 +247,7 @@ export async function pickFile(context: common.Context, maxBytes: number): Promi
  * **先让用户选位置再写**（`DocumentViewPicker.save` 会弹系统保存面板，用户可改文件名）、
  * **失败只回报不抛错**（调用方拿到 `FAILED` 去弹提示）。
  *
- * 与 `pickFile` 一样零权限：保存面板返回的是一个授权过的 URI，`fs.openSync` 可直接写。
+ * 与 `pickFile` 一样零权限：保存面板返回的是一个授权过的 URI，`fs.open` 可直接写。
  * 文件名由调用方给（通常就是原文件名），但**用户可以改** —— 面板里那个才是最终名字。
  */
 export async function saveBytes(context: common.Context, suggestedName: string,
@@ -268,16 +268,16 @@ export async function saveBytes(context: common.Context, suggestedName: string,
 
   let file: fs.File | null = null;
   try {
-    file = fs.openSync(uri, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
+    file = await fs.open(uri, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
     // 只把 `bytes` 的**那一段**写出去（`byteOffset` 不为 0 时直接交 `buffer` 会多写前面的字节）。
-    fs.writeSync(file.fd, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    await fs.write(file.fd, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
     return SaveOutcome.SAVED;
   } catch (e) {
     return SaveOutcome.FAILED;
   } finally {
     if (file !== null) {
       try {
-        fs.closeSync(file);
+        await fs.close(file);
       } catch (e) {
         // 关不掉就算了：临时 fd 会随进程回收。
       }
